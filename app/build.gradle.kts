@@ -15,6 +15,18 @@ android {
         targetSdk = 36
         versionCode = 1
         versionName = "1.0"
+
+        val appletConfigFile = rootProject.file("firebase-applet-config.json")
+        val oauthClientId = if (appletConfigFile.exists()) {
+            Regex("\"oAuthClientId\"\\s*:\\s*\"([^\"]*)\"")
+                .find(appletConfigFile.readText())
+                ?.groupValues
+                ?.getOrNull(1)
+                .orEmpty()
+        } else {
+            ""
+        }
+        buildConfigField("String", "GOOGLE_OAUTH_CLIENT_ID", "\"$oauthClientId\"")
     }
 
     signingConfigs {
@@ -71,4 +83,10 @@ dependencies {
     ksp(libs.androidx.room.compiler)
 
     implementation(libs.androidx.datastore.preferences)
+
+    implementation(libs.androidx.credentials)
+    implementation(libs.androidx.credentials.play.services.auth)
+    implementation(libs.google.identity.googleid)
+    implementation(libs.play.services.auth)
+    implementation(libs.androidx.work.runtime.ktx)
 }

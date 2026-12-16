@@ -11,15 +11,17 @@ import androidx.sqlite.db.SupportSQLiteDatabase
     entities = [
         LectureEntity::class,
         PastPaperEntity::class,
-        TrackerTaskEntity::class
+        TrackerTaskEntity::class,
+        SyncTombstoneEntity::class
     ],
-    version = 2,
+    version = 3,
     exportSchema = false
 )
 abstract class AppDatabase : RoomDatabase() {
     abstract fun lectureDao(): LectureDao
     abstract fun pastPaperDao(): PastPaperDao
     abstract fun trackerTaskDao(): TrackerTaskDao
+    abstract fun syncTombstoneDao(): SyncTombstoneDao
 
     companion object {
         @Volatile
@@ -32,6 +34,24 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        private val MIGRATION_2_3 = object : Migration(2, 3) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE lectures ADD COLUMN quizUpdatedAt INTEGER NOT NULL DEFAULT 0")
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS sync_tombstones (
+                        syncKey TEXT NOT NULL PRIMARY KEY,
+                        entityType TEXT NOT NULL,
+                        itemId TEXT NOT NULL,
+                        title TEXT NOT NULL,
+                        driveFileId TEXT,
+                        deletedAt INTEGER NOT NULL
+                    )
+                    """.trimIndent()
+                )
+            }
+        }
+
         fun getInstance(context: Context): AppDatabase {
             return INSTANCE ?: synchronized(this) {
                 INSTANCE ?: Room.databaseBuilder(
@@ -39,7 +59,7 @@ abstract class AppDatabase : RoomDatabase() {
                     AppDatabase::class.java,
                     "quizzme_db"
                 )
-                    .addMigrations(MIGRATION_1_2)
+                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
                     .build()
                     .also { INSTANCE = it }
             }

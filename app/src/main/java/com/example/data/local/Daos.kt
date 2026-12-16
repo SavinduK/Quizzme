@@ -77,3 +77,21 @@ interface TrackerTaskDao {
     @Query("DELETE FROM tracker_tasks WHERE id = :id")
     suspend fun deleteById(id: String)
 }
+
+@Dao
+interface SyncTombstoneDao {
+    @Query("SELECT * FROM sync_tombstones ORDER BY deletedAt DESC")
+    fun observeAll(): Flow<List<SyncTombstoneEntity>>
+
+    @Query("SELECT * FROM sync_tombstones ORDER BY deletedAt DESC")
+    suspend fun getAllOnce(): List<SyncTombstoneEntity>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsert(tombstone: SyncTombstoneEntity)
+
+    @Query("DELETE FROM sync_tombstones WHERE syncKey = :syncKey")
+    suspend fun deleteByKey(syncKey: String)
+
+    @Query("DELETE FROM sync_tombstones")
+    suspend fun clearAll()
+}

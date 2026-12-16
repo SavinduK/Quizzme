@@ -13,6 +13,7 @@ data class LectureEntity(
     val summaryMarkdown: String? = null,
     val cachedQuizJson: String? = null,
     val cachedQuizStyle: String? = null,
+    val quizUpdatedAt: Long = 0L,
     val updatedAt: Long = System.currentTimeMillis()
 )
 
@@ -37,4 +38,14 @@ data class TrackerTaskEntity(
     val subject: String,
     val completed: Boolean = false,
     val isCustom: Boolean = false
+)
+
+@Entity(tableName = "sync_tombstones")
+data class SyncTombstoneEntity(
+    @PrimaryKey val syncKey: String,
+    val entityType: String,
+    val itemId: String,
+    val title: String,
+    val driveFileId: String? = null,
+    val deletedAt: Long = System.currentTimeMillis()
 )

@@ -586,7 +586,7 @@ private fun PaperMetadataAndUploadPanel(
                 border = BorderStroke(1.dp, if (selected) ext.accent else ext.border),
                 modifier = Modifier
                     .weight(1f)
-                    .height(46.dp)
+                    .height(48.dp)
                     .testTag("paper_source_${source.name.lowercase()}")
             ) {
                 Box(contentAlignment = Alignment.Center) {
@@ -894,13 +894,13 @@ private fun ExtractedQuestionsReviewSection(
                             Row {
                                 IconButton(
                                     onClick = { onEditQuestion(idx, q) },
-                                    modifier = Modifier.size(34.dp)
+                                    modifier = Modifier.testTag("draft_question_edit_$idx")
                                 ) {
                                     Icon(Icons.Rounded.Edit, contentDescription = "Edit", tint = ext.accent, modifier = Modifier.size(18.dp))
                                 }
                                 IconButton(
                                     onClick = { onRemoveQuestion(idx) },
-                                    modifier = Modifier.size(34.dp)
+                                    modifier = Modifier.testTag("draft_question_remove_$idx")
                                 ) {
                                     Icon(Icons.Rounded.Delete, contentDescription = "Remove", tint = ext.danger, modifier = Modifier.size(18.dp))
                                 }

@@ -164,6 +164,74 @@ data class QuizSettings(
     val customPrompt: String = ""
 )
 
+enum class DriveFolderType(val folderName: String, val entityTypeKey: String) {
+    NOTES("Generated Notes", "NOTE"),
+    PAST_PAPERS("Past Papers", "PAST_PAPER"),
+    QUESTIONS("Questions", "QUESTIONS");
+
+    companion object {
+        fun fromTypeKey(key: String?): DriveFolderType {
+            return entries.firstOrNull { it.entityTypeKey.equals(key, ignoreCase = true) } ?: NOTES
+        }
+    }
+}
+
+data class DriveSyncSettings(
+    val accountEmail: String? = null,
+    val accountName: String? = null,
+    val driveAuthorized: Boolean = false,
+    val autoSyncOnWifi: Boolean = false,
+    val syncDeletesToDrive: Boolean = true,
+    val lastSyncAt: Long = 0L,
+    val lastSyncStatus: String = ""
+) {
+    val isSignedIn: Boolean
+        get() = !accountEmail.isNullOrBlank()
+}
+
+data class RemoteDriveFileItem(
+    val fileId: String,
+    val folderType: DriveFolderType,
+    val itemId: String,
+    val fileName: String,
+    val displayTitle: String,
+    val modifiedAtMs: Long
+)
+
+@Serializable
+data class SyncedNotePayload(
+    val id: String,
+    val lesson: String,
+    val subject: String,
+    val term: String,
+    val markdownContent: String,
+    val summaryMarkdown: String? = null,
+    val updatedAt: Long = 0L
+)
+
+@Serializable
+data class SyncedPastPaperPayload(
+    val id: String,
+    val lesson: String,
+    val subject: String,
+    val term: String,
+    val year: String = "",
+    val linkedLectureId: String? = null,
+    val questions: List<QuizQuestion> = emptyList(),
+    val updatedAt: Long = 0L
+)
+
+@Serializable
+data class SyncedQuestionsPayload(
+    val lectureId: String,
+    val lesson: String,
+    val subject: String,
+    val term: String,
+    val cachedQuizStyle: String? = null,
+    val questions: List<QuizQuestion> = emptyList(),
+    val quizUpdatedAt: Long = 0L
+)
+
 object QuizJsonParser {
     val json = Json {
         ignoreUnknownKeys = true

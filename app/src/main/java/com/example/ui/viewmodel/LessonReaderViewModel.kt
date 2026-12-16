@@ -232,6 +232,26 @@ class LessonReaderViewModel(
         }
     }
 
+    fun deleteCachedQuiz() {
+        viewModelScope.launch {
+            try {
+                repository.clearLectureQuiz(lectureId)
+                _uiState.update {
+                    it.copy(
+                        quizSession = QuizSessionState(),
+                        quizNotice = null,
+                        quizError = "Cached quiz questions deleted. Tap below to generate a fresh quiz.",
+                        snackbarMessage = "Generated quiz deleted and queued in Manage Deletes."
+                    )
+                }
+            } catch (e: Exception) {
+                _uiState.update {
+                    it.copy(snackbarMessage = e.localizedMessage ?: "Could not delete cached quiz.")
+                }
+            }
+        }
+    }
+
     // Quiz interactions
     private fun updateActiveSession(transform: (QuizSessionState) -> QuizSessionState) {
         _uiState.update { state ->

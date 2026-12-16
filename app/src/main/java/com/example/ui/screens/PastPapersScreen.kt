@@ -641,7 +641,7 @@ private fun PastPaperDeckCard(
                         border = BorderStroke(1.dp, ext.border),
                         modifier = Modifier
                             .weight(1f)
-                            .height(44.dp)
+                            .height(48.dp)
                     ) {
                         Icon(
                             imageVector = Icons.Rounded.Visibility,
@@ -662,7 +662,7 @@ private fun PastPaperDeckCard(
                         ),
                         modifier = Modifier
                             .weight(1f)
-                            .height(44.dp)
+                            .height(48.dp)
                     ) {
                         Icon(
                             imageVector = Icons.Rounded.Bolt,
@@ -756,7 +756,9 @@ private fun PastPaperDetailView(
                     containerColor = ext.accent,
                     contentColor = Color.White
                 ),
-                modifier = Modifier.height(42.dp)
+                modifier = Modifier
+                    .height(48.dp)
+                    .testTag("paper_detail_practice_button")
             ) {
                 Icon(Icons.Rounded.Bolt, contentDescription = null, modifier = Modifier.size(16.dp))
                 Spacer(Modifier.width(4.dp))
@@ -887,7 +889,10 @@ private fun PastPaperQuestionInspectorCard(
                 }
 
                 Row {
-                    IconButton(onClick = onEdit, modifier = Modifier.size(36.dp)) {
+                    IconButton(
+                        onClick = onEdit,
+                        modifier = Modifier.testTag("paper_question_edit_$index")
+                    ) {
                         Icon(
                             imageVector = Icons.Rounded.Edit,
                             contentDescription = "Edit question",
@@ -895,7 +900,10 @@ private fun PastPaperQuestionInspectorCard(
                             modifier = Modifier.size(18.dp)
                         )
                     }
-                    IconButton(onClick = onDelete, modifier = Modifier.size(36.dp)) {
+                    IconButton(
+                        onClick = onDelete,
+                        modifier = Modifier.testTag("paper_question_delete_$index")
+                    ) {
                         Icon(
                             imageVector = Icons.Rounded.Delete,
                             contentDescription = "Delete question",

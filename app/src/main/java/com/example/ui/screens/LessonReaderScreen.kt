@@ -30,6 +30,7 @@ import androidx.compose.material.icons.automirrored.rounded.MenuBook
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Bolt
 import androidx.compose.material.icons.rounded.ContentCopy
+import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.Description
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Refresh
@@ -333,11 +334,30 @@ fun LessonReaderScreen(
                                                 modifier = Modifier
                                                     .fillMaxWidth()
                                                     .padding(bottom = 6.dp),
-                                                horizontalArrangement = Arrangement.End
+                                                horizontalArrangement = Arrangement.End,
+                                                verticalAlignment = Alignment.CenterVertically
                                             ) {
                                                 TextButton(
+                                                    onClick = { viewModel.deleteCachedQuiz() },
+                                                    modifier = Modifier
+                                                        .height(48.dp)
+                                                        .testTag("delete_cached_quiz_button")
+                                                ) {
+                                                    Icon(
+                                                        Icons.Rounded.DeleteOutline,
+                                                        contentDescription = null,
+                                                        tint = ext.danger,
+                                                        modifier = Modifier.size(16.dp)
+                                                    )
+                                                    Spacer(Modifier.width(4.dp))
+                                                    Text("Delete Quiz", color = ext.danger)
+                                                }
+                                                Spacer(Modifier.width(6.dp))
+                                                TextButton(
                                                     onClick = { viewModel.launchQuiz(forceRegenerate = true) },
-                                                    modifier = Modifier.testTag("regenerate_quiz_button")
+                                                    modifier = Modifier
+                                                        .height(48.dp)
+                                                        .testTag("regenerate_quiz_button")
                                                 ) {
                                                     Icon(
                                                         Icons.Rounded.Refresh,

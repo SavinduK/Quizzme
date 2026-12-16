@@ -1,11 +1,16 @@
 package com.example.data
 
+import com.example.data.drive.DriveSyncManager
 import com.example.data.local.LectureDao
 import com.example.data.local.LectureEntity
 import com.example.data.local.PastPaperDao
 import com.example.data.local.PastPaperEntity
+import com.example.data.local.SyncTombstoneDao
+import com.example.data.local.SyncTombstoneEntity
 import com.example.data.local.TrackerTaskDao
 import com.example.data.local.TrackerTaskEntity
+import com.example.model.DriveFolderType
+import com.example.model.DriveSyncSettings
 import com.example.model.QuestionStyle
 import com.example.model.QuizJsonParser
 import com.example.model.QuizQuestion
@@ -21,13 +26,17 @@ class QuizzMeRepository(
     private val lectureDao: LectureDao,
     private val pastPaperDao: PastPaperDao,
     private val trackerTaskDao: TrackerTaskDao,
+    private val syncTombstoneDao: SyncTombstoneDao,
     val settingsRepository: SettingsRepository,
-    val aiRepository: AiRepository
+    val aiRepository: AiRepository,
+    val driveSyncManager: DriveSyncManager
 ) {
     val allLectures: Flow<List<LectureEntity>> = lectureDao.observeAll()
     val allPastPapers: Flow<List<PastPaperEntity>> = pastPaperDao.observeAll()
     val allTasks: Flow<List<TrackerTaskEntity>> = trackerTaskDao.observeAll()
+    val allTombstones: Flow<List<SyncTombstoneEntity>> = syncTombstoneDao.observeAll()
     val settingsFlow: Flow<QuizSettings> = settingsRepository.settingsFlow
+    val driveSyncFlow: Flow<DriveSyncSettings> = settingsRepository.driveSyncFlow
 
     fun observeLecture(id: String): Flow<LectureEntity?> = lectureDao.observeById(id)
 
@@ -59,9 +68,12 @@ class QuizzMeRepository(
             summaryMarkdown = if (existing?.markdownContent == markdownContent) existing.summaryMarkdown else null,
             cachedQuizJson = existing?.cachedQuizJson,
             cachedQuizStyle = existing?.cachedQuizStyle,
+            quizUpdatedAt = existing?.quizUpdatedAt ?: 0L,
             updatedAt = System.currentTimeMillis()
         )
         lectureDao.upsert(entity)
+        syncTombstoneDao.deleteByKey("${DriveFolderType.NOTES.entityTypeKey}:$id")
+        scheduleAutoSyncIfEnabled()
         return entity
     }
 
@@ -74,6 +86,7 @@ class QuizzMeRepository(
                 updatedAt = System.currentTimeMillis()
             )
         )
+        scheduleAutoSyncIfEnabled()
     }
 
     suspend fun cacheLectureSummary(id: String, summaryMarkdown: String) {
@@ -84,22 +97,68 @@ class QuizzMeRepository(
                 updatedAt = System.currentTimeMillis()
             )
         )
+        scheduleAutoSyncIfEnabled()
     }
 
     suspend fun cacheLectureQuiz(id: String, questions: List<QuizQuestion>, style: QuestionStyle) {
         val existing = lectureDao.getById(id) ?: return
         val encoded = QuizJsonParser.encodeDeck(questions)
+        val now = System.currentTimeMillis()
         lectureDao.upsert(
             existing.copy(
                 cachedQuizJson = encoded,
                 cachedQuizStyle = style.name,
-                updatedAt = System.currentTimeMillis()
+                quizUpdatedAt = now
             )
         )
+        syncTombstoneDao.deleteByKey("${DriveFolderType.QUESTIONS.entityTypeKey}:$id")
+        scheduleAutoSyncIfEnabled()
+    }
+
+    suspend fun clearLectureQuiz(id: String) {
+        val existing = lectureDao.getById(id) ?: return
+        lectureDao.upsert(
+            existing.copy(
+                cachedQuizJson = null,
+                cachedQuizStyle = null,
+                quizUpdatedAt = 0L
+            )
+        )
+        syncTombstoneDao.upsert(
+            SyncTombstoneEntity(
+                syncKey = "${DriveFolderType.QUESTIONS.entityTypeKey}:$id",
+                entityType = DriveFolderType.QUESTIONS.entityTypeKey,
+                itemId = id,
+                title = "${existing.lesson} Questions"
+            )
+        )
+        scheduleAutoSyncIfEnabled()
     }
 
     suspend fun deleteLecture(id: String) {
+        val existing = lectureDao.getById(id)
         lectureDao.deleteById(id)
+        if (existing != null) {
+            syncTombstoneDao.upsert(
+                SyncTombstoneEntity(
+                    syncKey = "${DriveFolderType.NOTES.entityTypeKey}:$id",
+                    entityType = DriveFolderType.NOTES.entityTypeKey,
+                    itemId = id,
+                    title = existing.lesson.ifBlank { existing.subject }
+                )
+            )
+            if (!existing.cachedQuizJson.isNullOrBlank()) {
+                syncTombstoneDao.upsert(
+                    SyncTombstoneEntity(
+                        syncKey = "${DriveFolderType.QUESTIONS.entityTypeKey}:$id",
+                        entityType = DriveFolderType.QUESTIONS.entityTypeKey,
+                        itemId = id,
+                        title = "${existing.lesson} Questions"
+                    )
+                )
+            }
+            scheduleAutoSyncIfEnabled()
+        }
     }
 
     suspend fun savePastPaper(
@@ -137,6 +196,8 @@ class QuizzMeRepository(
             updatedAt = System.currentTimeMillis()
         )
         pastPaperDao.upsert(entity)
+        syncTombstoneDao.deleteByKey("${DriveFolderType.PAST_PAPERS.entityTypeKey}:$paperId")
+        scheduleAutoSyncIfEnabled()
         return entity
     }
 
@@ -159,6 +220,7 @@ class QuizzMeRepository(
                 updatedAt = System.currentTimeMillis()
             )
         )
+        scheduleAutoSyncIfEnabled()
     }
 
     suspend fun updatePastPaperQuestions(paperId: String, questions: List<QuizQuestion>) {
@@ -175,10 +237,38 @@ class QuizzMeRepository(
                 updatedAt = System.currentTimeMillis()
             )
         )
+        scheduleAutoSyncIfEnabled()
     }
 
     suspend fun deletePastPaper(id: String) {
+        val existing = pastPaperDao.getById(id) ?: pastPaperDao.getById("paper_$id")
         pastPaperDao.deleteByIdOrAlt(id, "paper_$id")
+        if (existing != null) {
+            syncTombstoneDao.upsert(
+                SyncTombstoneEntity(
+                    syncKey = "${DriveFolderType.PAST_PAPERS.entityTypeKey}:${existing.id}",
+                    entityType = DriveFolderType.PAST_PAPERS.entityTypeKey,
+                    itemId = existing.id,
+                    title = listOf(existing.lesson, existing.year).filter { it.isNotBlank() }.joinToString(" ").ifBlank { existing.subject }
+                )
+            )
+            scheduleAutoSyncIfEnabled()
+        }
+    }
+
+    suspend fun dismissTombstone(syncKey: String) {
+        syncTombstoneDao.deleteByKey(syncKey)
+    }
+
+    suspend fun clearAllTombstones() {
+        syncTombstoneDao.clearAll()
+    }
+
+    private suspend fun scheduleAutoSyncIfEnabled() {
+        val driveSettings = settingsRepository.getDriveSyncOnce()
+        if (driveSettings.isSignedIn && driveSettings.autoSyncOnWifi) {
+            driveSyncManager.scheduleWifiAutoSync(triggerImmediate = true)
+        }
     }
 
     suspend fun getReferencePastPapersForLecture(lecture: LectureEntity): List<QuizQuestion> {

@@ -324,7 +324,7 @@ fun PastPaperQuestionEditorDialog(
                                 border = BorderStroke(1.dp, if (selected) ext.accent else ext.border),
                                 modifier = Modifier
                                     .weight(1f)
-                                    .height(44.dp)
+                                    .height(48.dp)
                             ) {
                                 Box(contentAlignment = Alignment.Center) {
                                     Text(
@@ -513,7 +513,7 @@ fun PastPaperQuestionEditorDialog(
                                         shape = RoundedCornerShape(10.dp),
                                         color = if (isTrue) ext.successSoft else ext.dangerSoft,
                                         border = BorderStroke(1.dp, if (isTrue) ext.success else ext.danger),
-                                        modifier = Modifier.size(44.dp)
+                                        modifier = Modifier.size(48.dp)
                                     ) {
                                         Box(contentAlignment = Alignment.Center) {
                                             Text(
